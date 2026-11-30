@@ -107,7 +107,7 @@ export function Invoices({ tick }) {
     ${!s.items.length && html`<div class="empty">No invoices yet.</div>`}
   </div>
   ${view && html`<${InvoiceDoc} inv=${view} profile=${profile} onClose=${() => setView(null)} />`}
-  ${dating && html`<${DateModal} {...dating} onClose=${() => setDating(null)} onSave=${(date, ref) => { status(dating.inv, dating.st, date, ref); setDating(null); }} />`}
+  ${dating && html`<${DateModal} ...${dating} onClose=${() => setDating(null)} onSave=${(date, ref) => { status(dating.inv, dating.st, date, ref); setDating(null); }} />`}
   ${recording && html`<${RecordModal} contracts=${contracts} onClose=${() => setRecording(false)} />`}`;
 }
 

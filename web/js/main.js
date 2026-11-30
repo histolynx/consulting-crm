@@ -104,11 +104,14 @@ function App() {
   const [creating, setCreating] = useState(null);
   const [tick, setTick] = useState(0);
   const [health, setHealth] = useState(null);
+  const [serverUp, setServerUp] = useState(true);
 
   useEffect(() => {
     const onHash = () => setRoute(parseHash());
     addEventListener('hashchange', onHash);
     const offR = bus.on('refresh', () => { setTick((t) => t + 1); api.get('/api/health').then(setHealth); });
+    // when the server comes back (after a reboot or restart), reload every view's data
+    const offS = bus.on('server', (up) => { setServerUp(up); if (up) refreshAll(); });
     const offN = bus.on('new-note', (type) => setCreating(type));
     api.get('/api/health').then((h) => {
       setHealth(h);
@@ -121,7 +124,7 @@ function App() {
       else if (!typing && e.key === '/' && !document.querySelector('.overlay')) { e.preventDefault(); setPalette(true); }
     };
     addEventListener('keydown', key);
-    return () => { removeEventListener('hashchange', onHash); removeEventListener('keydown', key); offR(); offN(); };
+    return () => { removeEventListener('hashchange', onHash); removeEventListener('keydown', key); offR(); offN(); offS(); };
   }, []);
 
   const view = VIEWS.find((v) => v.id === route.id) || VIEWS[0];
@@ -154,6 +157,8 @@ function App() {
         <div class="grow"></div>
         <${Timer} />
       </div>
+      ${!serverUp && html`<div class="card" style="margin:0 16px 12px;border-color:var(--amber)">
+        <b>Waiting for the HIVE server…</b> <span class="muted">It isn't answering yet (still starting after a restart?). Everything reloads by itself as soon as it does. If this stays, double-click <code>restart-hive.cmd</code> in the HIVE folder.</span></div>`}
       <div class=${'content hexbg' + (view.full ? ' full' : '')}>
         <${view.C} key=${view.id} params=${route.params} tick=${tick} health=${health} />
       </div>

@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-11-30: v0.6.6, "Mark paid" / "Mark sent" did nothing
+- Owner's report: clicking Mark paid on an invoice did nothing. The date dialog was mounted with a JSX-style spread
+  (`{...dating}`), which htm does not understand, so `DateModal` got no invoice and threw before rendering; the
+  console had the error, the screen showed nothing. Broken since v0.4.0 (dated sent/paid). Fixed to htm's
+  `...${dating}`; the only such spread in the code. Reproduced and re-checked in headless Edge against the live page
+  (the dialog now opens; nothing was saved). Reload the HIVE window to pick it up; no server restart needed.
+
+## 2026-11-16: server comes back by itself; the page waits instead of failing; no more PowerShell flashes
+- Owner's reports: after a reboot HIVE "failed to fetch" and stayed that way, and a blank PowerShell box popped up every ~20 minutes.
+- "HIVE Server" task: a second, clock-based trigger re-fires it every 5 minutes (`MultipleInstances IgnoreNew`, so a running server makes it a no-op). A server that was stopped, or that could not start at login because Google Drive was not mounted yet, is back within 5 minutes. (Repetition hung on the logon trigger alone only starts counting at the *next* logon, so it did nothing in the session it was registered in; found by killing the server and waiting.) Re-run `scripts\install-server.ps1 -Remove` then `scripts\install-server.ps1` to pick this up.
+- Web app: a GET that gets no answer from the server waits for `/api/health` and retries instead of throwing ("Failed to fetch"); an amber "Waiting for the HIVE server…" banner shows meanwhile and every view reloads when it answers. Writes still fail at once with a plain message, so nothing is sent twice. The service worker's offline page polls the server and reloads itself when it is back, instead of a dead "Retry" button.
+- The three background tasks (Sync, Orchestrator, Brief) launch through `scripts\run-hidden.vbs` (wscript → hidden cmd → python), not `powershell -WindowStyle Hidden`, which flashes a console on every run: that was the blank box every 15 minutes. Output is still appended to `scheduler.log` as UTF-8. Re-run `scripts\install-schedule.ps1` to pick this up.
+
 ## 2026-11-03: v0.6.5, hive doctor, stale-sync warning, CI, MIT licence, atomic writes
 - `python -m hive doctor`: checks the venv, the Claude login, Gmail, the last sync's age and that the four Windows scheduled tasks still point at this folder (they store absolute paths; after the 2026-11-01 move the hourly sync just stopped, with nothing turning red). Exit 1 on any failure.
 - Dashboard: an amber banner when no sync has finished for 3 hours (`sync_age_hours` and `sync_stale` on `/api/dashboard`). A stopped task never *fails* a sync, so the red banner could never fire for it.

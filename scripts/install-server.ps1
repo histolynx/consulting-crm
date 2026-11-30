@@ -1,5 +1,6 @@
-# Run the HIVE server quietly in the background (no console window), starting at Windows login.
-#   scripts\install-server.ps1            register "HIVE Server" (at logon) and start it now
+# Run the HIVE server quietly in the background (no console window), starting at Windows login and restarted within
+# 5 minutes if it ever stops.
+#   scripts\install-server.ps1            register "HIVE Server" (at logon, rechecked every 5 min) and start it now
 #   scripts\install-server.ps1 -Restart   restart it (e.g. after updating HIVE's code)
 #   scripts\install-server.ps1 -Remove    stop and unregister it
 # Then open http://127.0.0.1:8787 in Edge → ⋯ → Apps → "Install HIVE" → right-click the taskbar icon → Pin.
@@ -23,7 +24,14 @@ if (Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyCon
 }
 
 $action = New-ScheduledTaskAction -Execute $pyw -Argument "-m hive serve --port $Port" -WorkingDirectory "$root\server"
-$trigger = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
+# Two triggers: start at login, and a clock-based watchdog every 5 minutes. A running server makes the watchdog a
+# no-op (IgnoreNew); a server that was stopped, or that failed to start because Google Drive (G:) wasn't mounted yet
+# at login, comes back within 5 minutes. (Repetition attached to the logon trigger alone only starts counting at the
+# next logon, so it does nothing in the session the task was registered in.)
+$trigger = @(
+    (New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"),
+    (New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 5))
+)
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
     -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 5 -RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew
 Register-ScheduledTask -TaskName $name -Action $action -Trigger $trigger -Settings $settings `

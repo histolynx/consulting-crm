@@ -7,13 +7,34 @@ import DOMPurify from 'dompurify';
 export const html = htm.bind(h);
 
 // ---------- API ----------
+// The server can be unreachable for a while (still starting after login, or restarting). Reads wait for it to
+// answer again instead of failing; writes fail at once so nothing is sent twice. bus 'server' → false / true.
+let serverBack = null;
+export function waitForServer() {
+  if (!serverBack) {
+    bus.emit('server', false);
+    serverBack = new Promise((resolve) => {
+      const poll = () => fetch('/api/health', { headers: { 'X-Hive': '1' } })
+        .then((r) => (r.ok ? resolve() : setTimeout(poll, 2000)), () => setTimeout(poll, 2000));
+      setTimeout(poll, 1000);
+    }).then(() => { serverBack = null; bus.emit('server', true); });
+  }
+  return serverBack;
+}
 async function req(method, url, body) {
   const opts = { method, headers: { 'X-Hive': '1' } };
   if (body !== undefined) {
     opts.headers['Content-Type'] = 'application/json';
     opts.body = JSON.stringify(body);
   }
-  const r = await fetch(url, opts);
+  let r;
+  for (;;) {
+    try { r = await fetch(url, opts); break; }
+    catch {  // network error: the server isn't answering
+      if (method !== 'GET') { waitForServer(); throw new Error('The HIVE server is not answering, so nothing was saved. Try again once it is back.'); }
+      await waitForServer();
+    }
+  }
   const text = await r.text();
   const data = text ? JSON.parse(text) : null;
   if (!r.ok) throw new Error((data && data.detail) || `${r.status} ${r.statusText}`);

@@ -33,7 +33,9 @@ powershell -ExecutionPolicy Bypass -File scripts\install-server.ps1   # backgrou
 ```
 Open http://127.0.0.1:8787 in **Edge** → `⋯` → **Apps → Install HIVE**, then right-click the HIVE taskbar icon → **Pin to taskbar**.
 HIVE is an installable PWA (own window, hex-constellation icon, jump-list shortcuts for Ask / Graph / Log time).
-After updating the code: `scripts\install-server.ps1 -Restart`. Logs: `%LOCALAPPDATA%\hive\server.log`.
+After updating the code: `scripts\install-server.ps1 -Restart` (or double-click `restart-hive.cmd`). Logs: `%LOCALAPPDATA%\hive\server.log`.
+The task also re-checks every 5 minutes, so a server that stopped (or could not start at login because Google Drive was
+not mounted yet) comes back on its own; the HIVE window shows "Waiting for the HIVE server…" and reloads itself when it does.
 
 ## A separate Claude account for HIVE
 `scripts\claude-login.ps1` signs HIVE's agent into its **own** Claude account (a separate `CLAUDE_CONFIG_DIR`),
@@ -76,7 +78,8 @@ e.g. the account tied to the hive mailbox. Your interactive Claude Code keeps it
 
 ## Automation
 `scripts\install-schedule.ps1` registers **HIVE Sync** (hourly), **HIVE Orchestrator** (every 15 min) and **HIVE Brief** (07:30)
-Windows tasks; `-Remove` deletes them. The tasks store this folder's absolute path, so re-run both install scripts after moving the repo.
+Windows tasks; `-Remove` deletes them. They run through `scripts\run-hidden.vbs`, so no window ever flashes. The tasks store
+this folder's absolute path, so re-run both install scripts after moving the repo.
 `python -m hive doctor` checks the venv, the Claude login, Gmail, the last sync's age and that every task still points here;
 the dashboard warns when no sync has run for 3 hours.
 
